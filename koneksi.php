@@ -1,17 +1,7 @@
 <?php
-$host = "localhost";
-$username = "root";
-$password = "";
-$database = "mbg";
 
-$conn = mysqli_connect(
-    $host,
-    $username,
-    $password,
-    $database
-);
+require_once __DIR__ . '/config/database.php';
 
-if (!$conn) {
-    die("Koneksi database gagal: " . mysqli_connect_error());
-}
+$conn = $db;
+
 ?>

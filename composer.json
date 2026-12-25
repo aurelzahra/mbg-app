@@ -1,5 +1,6 @@
 {
     "require": {
-        "mongodb/mongodb": "^2.6"
+        "mongodb/mongodb": "^2.6",
+        "vlucas/phpdotenv": "^5.8"
     }
 }
