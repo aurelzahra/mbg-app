@@ -1,33 +1,69 @@
 <?php
-require_once "koneksi.php";
+require_once __DIR__ . '/koneksi.php';
 
 function angka($nilai) {
     return number_format((float)$nilai, 2, ',', '.');
 }
 
-$qBahan = mysqli_query($conn, "SELECT COUNT(*) AS total FROM ingredients");
-$totalBahan = (int)(mysqli_fetch_assoc($qBahan)['total'] ?? 0);
+// Mengambil collection dari MongoDB
+$bahanCollection = $db->selectCollection('ingredients');
+$menuCollection = $db->selectCollection('menus');
+$transaksiCollection = $db->selectCollection('stock_transactions');
 
-$qMenu = mysqli_query($conn, "SELECT COUNT(*) AS total FROM menu");
-$totalMenu = (int)(mysqli_fetch_assoc($qMenu)['total'] ?? 0);
+// Menghitung jumlah bahan, menu, dan stok rendah
+$totalBahan = $bahanCollection->countDocuments([
+    'deleted_at' => null
+]);
 
-$qLow = mysqli_query($conn, "SELECT COUNT(*) AS total FROM ingredients WHERE stok <= 5");
-$totalLow = (int)(mysqli_fetch_assoc($qLow)['total'] ?? 0);
+$totalMenu = $menuCollection->countDocuments([
+    'deleted_at' => null
+]);
 
-$qTrans = mysqli_query($conn, "SELECT COUNT(*) AS total FROM stock_transaction WHERE DATE(tanggal_transaksi) = CURDATE()");
-$totalTrans = (int)(mysqli_fetch_assoc($qTrans)['total'] ?? 0);
+$totalLow = $bahanCollection->countDocuments([
+    'deleted_at' => null,
+    'stok' => ['$lte' => 5]
+]);
 
-$bahanTerbaru = mysqli_query($conn, "SELECT nama_bahan, stok, satuan FROM ingredients ORDER BY nama_bahan LIMIT 5");
-$transaksiTerbaru = mysqli_query($conn, "
-    SELECT st.jenis_transaksi, st.jumlah, st.tanggal_transaksi, st.keterangan,
-           i.nama_bahan, i.satuan, u.nama
-    FROM stock_transaction st
-    JOIN ingredients i ON st.id_ingredient = i.id_ingredient
-    JOIN users u ON st.id_user = u.id_user
-    ORDER BY st.tanggal_transaksi DESC, st.id_transaction DESC
-    LIMIT 6
-");
+// Menghitung transaksi hari ini
+$awalHari = new DateTimeImmutable(
+    'today',
+    new DateTimeZone('Asia/Jakarta')
+);
+
+$akhirHari = $awalHari->modify('+1 day');
+
+$filterTanggal = [
+    '$gte' => new MongoDB\BSON\UTCDateTime(
+        $awalHari->getTimestamp() * 1000
+    ),
+    '$lt' => new MongoDB\BSON\UTCDateTime(
+        $akhirHari->getTimestamp() * 1000
+    )
+];
+
+$totalTrans = $transaksiCollection->countDocuments([
+    'tanggal_transaksi' => $filterTanggal
+]);
+
+// Mengambil 5 bahan terbaru berdasarkan nama
+$bahanTerbaru = $bahanCollection->find(
+    ['deleted_at' => null],
+    [
+        'sort' => ['nama_bahan' => 1],
+        'limit' => 5
+    ]
+)->toArray();
+
+// Mengambil 6 transaksi terbaru
+$transaksiTerbaru = $transaksiCollection->find(
+    [],
+    [
+        'sort' => ['tanggal_transaksi' => -1],
+        'limit' => 6
+    ]
+)->toArray();
 ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -77,64 +113,111 @@ $transaksiTerbaru = mysqli_query($conn, "
     <section class="dashboard-grid">
         <div class="panel pantry-panel">
             <div class="panel-heading"><div><p class="eyebrow">PERSEDIAAN</p><h2>Ringkasan Bahan</h2></div><a href="bahan.php" class="text-link">Lihat semua ↗</a></div>
-            <div class="ingredient-list">
-                <?php if ($bahanTerbaru && mysqli_num_rows($bahanTerbaru) > 0): ?>
-                    <?php while ($b = mysqli_fetch_assoc($bahanTerbaru)): ?>
-                        <?php
-                        $namaBahan = strtolower($b['nama_bahan']);
-                        $ikonBahan = [
-                            'beras' => '🍚',
-                            'minyak goreng' => '🛢️',
-                            'telur' => '🥚',
-                            'daging sapi' => '🥩',
-                            'daging ayam' => '🍗'
-                        ];
-                        $ikon = $ikonBahan[$namaBahan] ?? '📦';
-                        ?>
-                        <div class="ingredient-item">
-                            <div class="ingredient-info">
-                                <div class="ingredient-symbol">
-                                    <?= $ikon ?>
-                                </div>
-                                <div>
-                                    <h3><?= htmlspecialchars($b['nama_bahan']) ?></h3>
-                                    <p>Persediaan Dapur</p>
-                                </div>
-                            </div>
+                <div class="ingredient-list">
+                    <?php if (!empty($bahanTerbaru)): ?>
+                        <?php foreach ($bahanTerbaru as $b): ?>
+                            <?php
+                            $namaBahan = strtolower($b['nama_bahan'] ?? '');
 
-                            <div class="stock-info">
-                                <strong>
-                                    <?= angka($b['stok']) ?>
-                                    <?= htmlspecialchars($b['satuan']) ?>
-                                </strong>
-                                <span class="status <?= ((float)$b['stok'] <= 5) ? 'low' : 'healthy' ?>">
-                                    <?= ((float)$b['stok'] <= 5) ? 'Perlu dicek' : 'Stok Cukup' ?>
-                                </span>
+                            $ikonBahan = [
+                                'beras' => '🍚',
+                                'ayam' => '🍗',
+                                'ikan' => '🐟',
+                                'sayur' => '🥦',
+                                'buah' => '🍎',
+                                'telur' => '🥚',
+                                'susu' => '🥛',
+                                'gula' => '🍬',
+                                'garam' => '🧂',
+                                'minyak' => '🛢️'
+                            ];
+
+                            $ikon = $ikonBahan[$namaBahan] ?? '📦';
+                            $stok = $b['stok'] ?? 0;
+                            $satuan = $b['satuan'] ?? '';
+                            ?>
+
+                            <div class="ingredient-item">
+                                <div class="ingredient-info">
+                                    <div class="ingredient-symbol">
+                                        <?= $ikon ?>
+                                    </div>
+                                    <div>
+                                        <h3><?= htmlspecialchars($b['nama_bahan'] ?? 'Tanpa nama') ?></h3>
+                                        <p>Persediaan Dapur</p>
+                                    </div>
+                                </div>
+
+                                <div class="stock-info">
+                                    <strong>
+                                        <?= angka($stok) ?>
+                                        <?= htmlspecialchars($satuan) ?>
+                                    </strong>
+                                    <span class="status <?= ((float)$stok <= 5) ? 'low' : 'healthy' ?>">
+                                        <?= ((float)$stok <= 5) ? 'Perlu dicek' : 'Stok Cukup' ?>
+                                    </span>
+                                </div>
                             </div>
-                        </div>
-                    <?php endwhile; ?>
-                <?php else: ?>
-                    <p class="empty-state">Belum ada data bahan baku.</p>
-                <?php endif; ?>
-            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p class="empty-state">Belum ada data bahan baku.</p>
+                    <?php endif; ?>
+                </div>
+             
         </div>
         <div class="panel activity-panel">
             <div class="panel-heading"><div><p class="eyebrow">AKTIVITAS TERBARU</p><h2>Riwayat Transaksi</h2></div><a href="transaksi_stok.php" class="text-link">Buka transaksi ↗</a></div>
             <div class="activity-list">
-                <?php if ($transaksiTerbaru && mysqli_num_rows($transaksiTerbaru) > 0): ?>
-                    <?php while ($t = mysqli_fetch_assoc($transaksiTerbaru)): ?>
+                <?php if (!empty($transaksiTerbaru)): ?>
+                    <?php foreach ($transaksiTerbaru as $t): ?>
+                        <?php
+                        $jenis = $t['jenis_transaksi'] ?? '';
+                        $nama = $t['nama_bahan'] ?? 'Bahan tidak diketahui';
+                        $jumlah = $t['jumlah'] ?? 0;
+                        $satuan = $t['satuan'] ?? '';
+                        $keterangan = $t['keterangan'] ?? '';
+                        $namaUser = $t['nama'] ?? 'Pengguna';
+
+                        $tanggal = $t['tanggal_transaksi'] ?? null;
+
+                        if ($tanggal instanceof MongoDB\BSON\UTCDateTime) {
+                            $tanggal = $tanggal->toDateTime();
+                        }
+
+                        $tanggalTampil = $tanggal instanceof DateTimeInterface
+                            ? $tanggal->format('d/m/Y H:i')
+                            : '-';
+                        ?>
+
                         <div class="activity-item">
-                            <div class="activity-dot <?= $t['jenis_transaksi'] === 'masuk' ? 'incoming' : 'outgoing' ?>"></div>
+                            <div class="activity-dot <?= $jenis === 'masuk' ? 'incoming' : 'outgoing' ?>"></div>
+
                             <div class="activity-content">
-                                <h3>Stok <?= htmlspecialchars($t['jenis_transaksi']) ?></h3>
-                                <p><?= htmlspecialchars($t['nama_bahan']) ?> · <?= angka($t['jumlah']) ?> <?= htmlspecialchars($t['satuan']) ?><?= $t['keterangan'] ? ' — ' . htmlspecialchars($t['keterangan']) : '' ?></p>
-                                <small><?= htmlspecialchars($t['nama']) ?> · <?= date('d/m/Y H:i', strtotime($t['tanggal_transaksi'])) ?></small>
+                                <h3>Stok <?= htmlspecialchars($jenis) ?></h3>
+
+                                <p>
+                                    <?= htmlspecialchars($nama) ?>
+                                    · <?= angka($jumlah) ?>
+                                    <?= htmlspecialchars($satuan) ?>
+                                    <?= $keterangan ? ' — ' . htmlspecialchars($keterangan) : '' ?>
+                                </p>
+
+                                <small>
+                                    <?= htmlspecialchars($namaUser) ?>
+                                    · <?= htmlspecialchars($tanggalTampil) ?>
+                                </small>
                             </div>
-                            <span class="activity-value <?= $t['jenis_transaksi'] === 'masuk' ? 'plus' : 'minus' ?>"><?= $t['jenis_transaksi'] === 'masuk' ? '+' : '−' ?><?= angka($t['jumlah']) ?></span>
+
+                            <span class="activity-value <?= $jenis === 'masuk' ? 'plus' : 'minus' ?>">
+                                <?= $jenis === 'masuk' ? '+' : '−' ?><?= angka($jumlah) ?>
+                            </span>
                         </div>
-                    <?php endwhile; ?>
-                <?php else: ?><p class="empty-state">Belum ada transaksi stok.</p><?php endif; ?>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <p class="empty-state">Belum ada transaksi stok.</p>
+                <?php endif; ?>
             </div>
+
         </div>
     </section>
     <footer class="footer"><p>© 2026 Makan.Beres.Gas</p><p>Pengelolaan dapur jadi lebih teratur ✦</p></footer>

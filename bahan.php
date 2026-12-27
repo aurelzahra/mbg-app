@@ -1,53 +1,96 @@
 <?php
-require_once "koneksi.php";
+require_once __DIR__ . '/koneksi.php';
 
 $pesan = "";
 $jenisPesan = "success";
 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "tambah_bahan") {
+// Mengambil collection bahan baku
+$bahanCollection = $db->selectCollection('ingredients');
+
+// Fungsi format angka
+function angkaBahan($nilai) {
+    return number_format((float)$nilai, 2, ",", ".");
+}
+
+// Proses tambah bahan baku
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST" &&
+    ($_POST["aksi"] ?? "") === "tambah_bahan"
+) {
     $nama = trim($_POST["nama_bahan"] ?? "");
     $stok = $_POST["stok"] ?? "";
     $satuan = trim($_POST["satuan"] ?? "");
 
-    if ($nama === "" || !is_numeric($stok) || (float)$stok < 0 || $satuan === "") {
+    if (
+        $nama === "" ||
+        !is_numeric($stok) ||
+        (float)$stok < 0 ||
+        $satuan === ""
+    ) {
         $pesan = "Mohon isi nama bahan, stok yang valid, dan satuan.";
         $jenisPesan = "error";
     } else {
-        $stmt = mysqli_prepare($conn, "INSERT INTO ingredients (nama_bahan, stok, satuan) VALUES (?, ?, ?)");
-        mysqli_stmt_bind_param($stmt, "sds", $nama, $stok, $satuan);
-        if (mysqli_stmt_execute($stmt)) {
+        try {
+            $bahanCollection->insertOne([
+                'nama_bahan' => $nama,
+                'stok' => (float)$stok,
+                'satuan' => $satuan,
+                'deleted_at' => null,
+                'created_at' => new MongoDB\BSON\UTCDateTime()
+            ]);
+
             header("Location: bahan.php?status=tambah");
             exit;
-        } else {
-            $pesan = "Bahan belum berhasil ditambahkan: " . mysqli_error($conn);
+
+        } catch (Throwable $e) {
+            $pesan = "Bahan belum berhasil ditambahkan.";
             $jenisPesan = "error";
         }
     }
 }
 
+// Pesan setelah berhasil menambahkan bahan
 if (($_GET["status"] ?? "") === "tambah") {
     $pesan = "Bahan baku berhasil ditambahkan.";
 }
 
+// Fitur pencarian bahan
 $cari = trim($_GET["cari"] ?? "");
+
+$filterBahan = [
+    'deleted_at' => null
+];
+
 if ($cari !== "") {
-    $stmt = mysqli_prepare($conn, "SELECT id_ingredient, nama_bahan, stok, satuan FROM ingredients WHERE nama_bahan LIKE ? ORDER BY nama_bahan");
-    $pola = "%" . $cari . "%";
-    mysqli_stmt_bind_param($stmt, "s", $pola);
-    mysqli_stmt_execute($stmt);
-    $daftarBahan = mysqli_stmt_get_result($stmt);
-} else {
-    $daftarBahan = mysqli_query($conn, "SELECT id_ingredient, nama_bahan, stok, satuan FROM ingredients ORDER BY nama_bahan");
+    $filterBahan['nama_bahan'] = new MongoDB\BSON\Regex(
+        preg_quote($cari),
+        'i'
+    );
 }
 
-$totalQ = mysqli_query($conn, "SELECT COUNT(*) AS total FROM ingredients");
-$totalBahan = (int)(mysqli_fetch_assoc($totalQ)["total"] ?? 0);
-$lowQ = mysqli_query($conn, "SELECT COUNT(*) AS total FROM ingredients WHERE stok <= 5");
-$stokRendah = (int)(mysqli_fetch_assoc($lowQ)["total"] ?? 0);
-$aman = $totalBahan - $stokRendah;
+// Mengambil daftar bahan
+$daftarBahan = $bahanCollection->find(
+    $filterBahan,
+    [
+        'sort' => ['nama_bahan' => 1]
+    ]
+)->toArray();
 
-function angkaBahan($nilai) { return number_format((float)$nilai, 2, ",", "."); }
+// Menghitung total bahan
+$totalBahan = $bahanCollection->countDocuments([
+    'deleted_at' => null
+]);
+
+// Menghitung stok rendah
+$stokRendah = $bahanCollection->countDocuments([
+    'deleted_at' => null,
+    'stok' => ['$lte' => 5]
+]);
+
+// Menghitung stok aman
+$aman = $totalBahan - $stokRendah;
 ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -96,78 +139,82 @@ function angkaBahan($nilai) { return number_format((float)$nilai, 2, ",", "."); 
             <table class="pantry-table">
                 <thead><tr><th>Nama Bahan</th><th>Stok Tersedia</th><th>Satuan</th><th>Status</th></tr></thead>
                 
+                
                 <tbody>
-                <?php if ($daftarBahan && mysqli_num_rows($daftarBahan) > 0): ?>
-                    <?php while ($b = mysqli_fetch_assoc($daftarBahan)): ?>
+                    <?php if (!empty($daftarBahan)): ?>
+                        <?php foreach ($daftarBahan as $b): ?>
 
-                        <?php
-                        // Mengubah nama bahan menjadi huruf kecil
-                        $namaBahan = strtolower(trim($b['nama_bahan']));
+                            <?php
+                            // Mengubah nama bahan menjadi huruf kecil
+                            $namaBahan = strtolower(trim($b['nama_bahan'] ?? ''));
 
-                        // Daftar ikon berdasarkan nama bahan
-                        $ikonBahan = [
-                        'beras' => '🍚',
-                        'minyak goreng' => '🛢️',
-                        'telur' => '🥚',
-                        'daging sapi' => '🥩',
-                        'daging ayam' => '🍗',
-                        'cabai merah' => '🌶️',
-                        'bawang merah' => '🧅',
-                        'bawang putih' => '🧄',
-                        'wortel' => '🥕',
-                        'kentang' => '🥔',
-                        'ikan' => '🐟',
-                        'udang' => '🦐',
-                        'tomat' => '🍅',
-                        'garam' => '🧂',
-                        'gula' => '🍬'
-                        ];
+                            // Daftar ikon berdasarkan nama bahan
+                            $ikonBahan = [
+                                'beras' => '🍚',
+                                'minyak goreng' => '🛢️',
+                                'telur' => '🥚',
+                                'daging sapi' => '🥩',
+                                'daging ayam' => '🍗',
+                                'cabai merah' => '🌶️',
+                                'bawang merah' => '🧅',
+                                'bawang putih' => '🧄',
+                                'wortel' => '🥕',
+                                'kentang' => '🥔',
+                                'ikan' => '🐟',
+                                'udang' => '🦐',
+                                'tomat' => '🍅',
+                                'garam' => '🧂',
+                                'gula' => '🍬'
+                            ];
 
-                        // Jika nama tidak ditemukan, gunakan ikon default
-                        $ikon = $ikonBahan[$namaBahan] ?? '📦';
-                        ?>
+                            $ikon = $ikonBahan[$namaBahan] ?? '📦';
 
-                        <tr>
-                            <td>
-                                <div class="ingredient-info">
-                                    <div class="ingredient-symbol">
-                                        <?= $ikon ?>
+                            $stok = $b['stok'] ?? 0;
+                            $satuan = $b['satuan'] ?? '';
+                            ?>
+
+                            <tr>
+                                <td>
+                                    <div class="ingredient-info">
+                                        <div class="ingredient-symbol">
+                                            <?= $ikon ?>
+                                        </div>
+
+                                        <div>
+                                            <h3>
+                                                <?= htmlspecialchars($b['nama_bahan'] ?? 'Tanpa nama') ?>
+                                            </h3>
+                                            <p>Persediaan Dapur</p>
+                                        </div>
                                     </div>
+                                </td>
 
-                                    <div>
-                                        <h3>
-                                        <?= htmlspecialchars($b['nama_bahan']) ?>
-                                        </h3>
-                                        <p>Persediaan Dapur</p>
-                                    </div>
-                                </div>
-                            </td>
+                                <td>
+                                    <?= angkaBahan($stok) ?>
+                                </td>
 
-                            <td>
-                                <?= angkaBahan($b['stok']) ?>
-                            </td>
+                                <td>
+                                    <?= htmlspecialchars($satuan) ?>
+                                </td>
 
-                            <td>
-                                <?= htmlspecialchars($b['satuan']) ?>
-                            </td>
+                                <td>
+                                    <span class="status <?= ((float)$stok <= 5) ? 'low' : 'healthy' ?>">
+                                        <?= ((float)$stok <= 5) ? 'Perlu dicek' : 'Stok Cukup' ?>
+                                    </span>
+                                </td>
+                            </tr>
 
-                            <td>
-                                <span class="status <?= ((float)$b['stok'] <= 5) ? 'low' : 'healthy' ?>">
-                                    <?= ((float)$b['stok'] <= 5) ? 'Perlu dicek' : 'Stok Cukup' ?>
-                                </span>
-                            </td>
-                        </tr>
-
-                    <?php endwhile; ?>
+                        <?php endforeach; ?>
 
                     <?php else: ?>
                         <tr>
                             <td colspan="4" class="empty-state">
-                            Bahan tidak ditemukan. Kamu bisa menambahkannya melalui form di bawah.
+                                Bahan tidak ditemukan. Kamu bisa menambahkannya melalui form di bawah.
                             </td>
                         </tr>
-                <?php endif; ?>
+                    <?php endif; ?>
                 </tbody>
+
 
             </table>
         </div>

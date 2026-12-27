@@ -1,26 +1,69 @@
 <?php
-require_once "koneksi.php";
+require_once __DIR__ . "/koneksi.php";
+
 $pesan = "";
+$jenisPesan = "success";
+
+$menuCollection = $db->selectCollection('menus');
+
+// Proses tambah menu
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $nama = trim($_POST["nama_menu"] ?? "");
     $deskripsi = trim($_POST["deskripsi"] ?? "");
+
     if ($nama === "") {
         $pesan = "Nama menu wajib diisi.";
+        $jenisPesan = "error";
     } else {
-        $stmt = mysqli_prepare($conn, "INSERT INTO menu (nama_menu, deskripsi) VALUES (?, ?)");
-        mysqli_stmt_bind_param($stmt, "ss", $nama, $deskripsi);
-        if (mysqli_stmt_execute($stmt)) {
-            header("Location: menu.php?status=tambah"); exit;
-        } else $pesan = "Menu gagal ditambahkan: " . mysqli_error($conn);
+        try {
+            $menuCollection->insertOne([
+                'nama_menu' => $nama,
+                'deskripsi' => $deskripsi,
+                'foto' => null,
+                'deleted_at' => null,
+                'created_at' => new MongoDB\BSON\UTCDateTime()
+            ]);
+
+            header("Location: menu.php?status=tambah");
+            exit;
+        } catch (Throwable $e) {
+            $pesan = "Menu gagal ditambahkan.";
+            $jenisPesan = "error";
+        }
     }
 }
-if (($_GET["status"] ?? "") === "tambah") $pesan = "Menu berhasil ditambahkan.";
+
+// Pesan setelah berhasil menambahkan menu
+if (($_GET["status"] ?? "") === "tambah") {
+    $pesan = "Menu berhasil ditambahkan.";
+}
+
+// Proses pencarian menu
 $cari = trim($_GET["cari"] ?? "");
+
+$filterMenu = [
+    'deleted_at' => null
+];
+
 if ($cari !== "") {
-    $stmt = mysqli_prepare($conn, "SELECT id_menu, nama_menu, deskripsi FROM menu WHERE nama_menu LIKE ? OR deskripsi LIKE ? ORDER BY nama_menu");
-    $pola = "%" . $cari . "%"; mysqli_stmt_bind_param($stmt, "ss", $pola, $pola); mysqli_stmt_execute($stmt); $daftar = mysqli_stmt_get_result($stmt);
-} else $daftar = mysqli_query($conn, "SELECT id_menu, nama_menu, deskripsi FROM menu ORDER BY nama_menu");
+    $filterMenu['$or'] = [
+        ['nama_menu' => new MongoDB\BSON\Regex(preg_quote($cari), 'i')],
+        ['deskripsi' => new MongoDB\BSON\Regex(preg_quote($cari), 'i')]
+    ];
+}
+
+// Mengambil daftar menu
+$daftar = $menuCollection->find(
+    $filterMenu,
+    ['sort' => ['nama_menu' => 1]]
+)->toArray();
+
+// Menghitung jumlah menu
+$totalMenu = $menuCollection->countDocuments([
+    'deleted_at' => null
+]);
 ?>
+
 <!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Menu | MBG</title><link rel="stylesheet" href="assets/style.css"></head><body>
 <header class="topbar">
     <a href="index.php" class="brand">

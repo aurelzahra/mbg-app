@@ -1,4 +1,4 @@
-git remote -v<?php
+<?php
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
@@ -11,6 +11,6 @@ $dbName = $_ENV['MONGODB_DB'] ?? 'mbg_db';
 try {
     $mongoClient = new MongoDB\Client($mongoUri);
     $db = $mongoClient->selectDatabase($dbName);
-} catch (Exception $e) {
+} catch (Throwable $e) {
     die("Koneksi MongoDB gagal: " . $e->getMessage());
 }
