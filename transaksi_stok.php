@@ -1,59 +1,127 @@
 <?php
-require_once "koneksi.php";
+require_once __DIR__ . '/koneksi.php';
+
 $pesan = "";
 $jenisPesan = "success";
 
+$bahanCollection = $db->selectCollection('ingredients');
+$riwayatCollection = $db->selectCollection('stock_transactions');
+
+function angkaTransaksi($nilai) {
+    return number_format((float)$nilai, 2, ",", ".");
+}
+
+function parseObjectId($id) {
+    if (!is_string($id) || trim($id) === "") {
+        return null;
+    }
+    try {
+        return new MongoDB\BSON\ObjectId($id);
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+$activeFilter = [
+    '$or' => [
+        ['deleted_at' => null],
+        ['deleted_at' => ['$exists' => false]],
+    ],
+];
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $idBahan = (int)($_POST["id_ingredient"] ?? 0);
-    $idUser = (int)($_POST["id_user"] ?? 0);
+    $idBahan = trim($_POST["id_ingredient"] ?? "");
+    $oidBahan = parseObjectId($idBahan);
+    $dicatatOleh = trim($_POST["dicatat_oleh"] ?? "");
     $jenis = $_POST["jenis_transaksi"] ?? "";
     $jumlah = $_POST["jumlah"] ?? "";
     $ket = trim($_POST["keterangan"] ?? "");
 
-    if ($idBahan <= 0 || $idUser <= 0 || !in_array($jenis, ["masuk", "keluar"], true) || !is_numeric($jumlah) || (float)$jumlah <= 0) {
-        $pesan = "Periksa kembali bahan, pengguna, jenis transaksi, dan jumlahnya.";
+    if (
+        !$oidBahan ||
+        $dicatatOleh === "" ||
+        !in_array($jenis, ["masuk", "keluar"], true) ||
+        !is_numeric($jumlah) ||
+        (float)$jumlah <= 0
+    ) {
+        $pesan = "Periksa kembali bahan, nama pencatat, jenis transaksi, dan jumlahnya.";
         $jenisPesan = "error";
     } else {
-        if ($jenis === "keluar") {
-            $cek = mysqli_prepare($conn, "SELECT stok FROM ingredients WHERE id_ingredient = ?");
-            mysqli_stmt_bind_param($cek, "i", $idBahan);
-            mysqli_stmt_execute($cek);
-            $hasilCek = mysqli_stmt_get_result($cek);
-            $dataCek = mysqli_fetch_assoc($hasilCek);
-            if (!$dataCek || (float)$dataCek["stok"] < (float)$jumlah) {
+        $bahan = $bahanCollection->findOne([
+            '_id' => $oidBahan,
+            '$and' => [$activeFilter],
+        ]);
+
+        if (!$bahan) {
+            $pesan = "Bahan baku tidak ditemukan atau sudah dihapus.";
+            $jenisPesan = "error";
+        } else {
+            $stokLama = (float)($bahan['stok'] ?? 0);
+            $qty = (float)$jumlah;
+            $stokBaru = ($jenis === "masuk") ? ($stokLama + $qty) : ($stokLama - $qty);
+
+            if ($jenis === "keluar" && $stokBaru < 0) {
                 $pesan = "Stok tidak cukup untuk transaksi keluar.";
                 $jenisPesan = "error";
-            }
-        }
-
-        if ($pesan === "") {
-            $stmt = mysqli_prepare($conn, "INSERT INTO stock_transaction (id_ingredient, id_user, jenis_transaksi, jumlah, keterangan) VALUES (?, ?, ?, ?, ?)");
-            mysqli_stmt_bind_param($stmt, "iisds", $idBahan, $idUser, $jenis, $jumlah, $ket);
-            if (mysqli_stmt_execute($stmt)) {
-                header("Location: transaksi_stok.php?status=berhasil");
-                exit;
             } else {
-                $pesan = "Transaksi gagal disimpan: " . mysqli_error($conn);
-                $jenisPesan = "error";
+                try {
+                    // Perbarui stok bahan di collection ingredients
+                    $bahanCollection->updateOne(
+                        ['_id' => $oidBahan],
+                        ['$set' => [
+                            'stok' => $stokBaru,
+                            'updated_at' => new MongoDB\BSON\UTCDateTime(),
+                        ]]
+                    );
+
+                    // Simpan riwayat transaksi ke collection stock_transactions
+                    $riwayatCollection->insertOne([
+                        'ingredient_id' => $oidBahan,
+                        'nama_bahan' => (string)($bahan['nama_bahan'] ?? ''),
+                        'satuan' => (string)($bahan['satuan'] ?? ''),
+                        'dicatat_oleh' => $dicatatOleh,
+                        'jenis_transaksi' => $jenis,
+                        'jumlah' => $qty,
+                        'stok_sebelum' => $stokLama,
+                        'stok_sesudah' => $stokBaru,
+                        'keterangan' => $ket,
+                        'tanggal_transaksi' => new MongoDB\BSON\UTCDateTime(),
+                    ]);
+
+                    header("Location: transaksi_stok.php?status=berhasil");
+                    exit;
+                } catch (Throwable $e) {
+                    $pesan = "Transaksi gagal disimpan.";
+                    $jenisPesan = "error";
+                }
             }
         }
     }
 }
 
 if (($_GET["status"] ?? "") === "berhasil") {
-    $pesan = "Transaksi berhasil disimpan. Stok bahan telah diperbarui secara otomatis.";
+    $pesan = "Transaksi berhasil disimpan dan stok bahan telah diperbarui.";
     $jenisPesan = "success";
 }
 
-$bahan = mysqli_query($conn, "SELECT id_ingredient, nama_bahan, stok, satuan FROM ingredients ORDER BY nama_bahan");
-$users = mysqli_query($conn, "SELECT id_user, nama FROM users ORDER BY nama");
-$riwayat = mysqli_query($conn, "SELECT st.*, i.nama_bahan, i.satuan, u.nama FROM stock_transaction st JOIN ingredients i ON st.id_ingredient=i.id_ingredient JOIN users u ON st.id_user=u.id_user ORDER BY st.tanggal_transaksi DESC, st.id_transaction DESC LIMIT 20");
-function angkaTransaksi($v) { return number_format((float)$v, 2, ",", "."); }
-?> <!-- PASTIKAN TAG INI ADA UNTUK MENUTUP KODE PHP DI ATAS -->
+$daftarBahan = $bahanCollection->find(
+    $activeFilter,
+    ['sort' => ['nama_bahan' => 1]]
+)->toArray();
 
+$riwayat = $riwayatCollection->find(
+    [],
+    ['sort' => ['tanggal_transaksi' => -1], 'limit' => 20]
+)->toArray();
+?>
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Transaksi Stok | MBG</title><link rel="stylesheet" href="assets/style.css"></head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaksi Stok | Makan.Beres.Gas</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
 <body>
 <header class="topbar">
     <a href="index.php" class="brand">
@@ -72,39 +140,121 @@ function angkaTransaksi($v) { return number_format((float)$v, 2, ",", "."); }
     <div class="nav-profile"><div class="profile-avatar">M</div></div>
 </header>
 <main class="container pantry-page">
-    <section class="pantry-hero"><div><p class="eyebrow">PERSEDIAAN / TRANSAKSI</p><h1>Catat pergerakan stok,<br><span>secara otomatis.</span></h1><p class="pantry-description">Setiap transaksi yang disimpan akan memicu Trigger database untuk memperbarui jumlah stok bahan.</p></div></section>
+    <section class="pantry-hero">
+        <div>
+            <p class="eyebrow">PERSEDIAAN / TRANSAKSI</p>
+            <h1>Catat pergerakan stok,<br><span>secara otomatis.</span></h1>
+            <p class="pantry-description">Setiap transaksi yang disimpan akan memperbarui jumlah stok bahan dan mencatat riwayatnya di MongoDB.</p>
+        </div>
+    </section>
+
     <?php if ($pesan): ?>
         <div class="notice <?= $jenisPesan === 'error' ? 'notice-error' : 'notice-success' ?>">
-            <span>✓</span>
+            <span><?= $jenisPesan === 'error' ? '!' : '✓' ?></span>
             <?= htmlspecialchars($pesan) ?>
         </div>
     <?php endif; ?>
+
     <section class="pantry-panel">
-        <div class="pantry-toolbar"><div><p class="eyebrow">FORM TRANSAKSI</p><h2>Transaksi Stok Baru</h2></div></div>
-        <?php if (!$bahan || mysqli_num_rows($bahan) === 0 || !$users || mysqli_num_rows($users) === 0): ?>
-            <p class="notice notice-error">Tambahkan data bahan dan pengguna terlebih dahulu sebelum membuat transaksi.</p>
+        <div class="pantry-toolbar">
+            <div><p class="eyebrow">FORM TRANSAKSI</p><h2>Transaksi Stok Baru</h2></div>
+        </div>
+        <?php if (empty($daftarBahan)): ?>
+            <p class="notice notice-error">Tambahkan data bahan terlebih dahulu di halaman Bahan Baku sebelum membuat transaksi.</p>
         <?php else: ?>
         <form method="post" action="transaksi_stok.php">
             <div class="form-grid">
-                <div class="form-group"><label for="id_ingredient">Pilih Bahan</label><select name="id_ingredient" id="id_ingredient" required><option value="">Pilih bahan</option><?php while ($b = mysqli_fetch_assoc($bahan)): ?><option value="<?= (int)$b["id_ingredient"] ?>"><?= htmlspecialchars($b["nama_bahan"]) ?> — stok <?= angkaTransaksi($b["stok"]) ?> <?= htmlspecialchars($b["satuan"]) ?></option><?php endwhile; ?></select></div>
-                <div class="form-group"><label for="id_user">Dicatat oleh</label><select name="id_user" id="id_user" required><option value="">Pilih pengguna</option><?php while ($u = mysqli_fetch_assoc($users)): ?><option value="<?= (int)$u["id_user"] ?>"><?= htmlspecialchars($u["nama"]) ?></option><?php endwhile; ?></select></div>
-                <div class="form-group"><label for="jenis_transaksi">Jenis Transaksi</label><select name="jenis_transaksi" id="jenis_transaksi" required><option value="">Pilih jenis</option><option value="masuk">Stok Masuk</option><option value="keluar">Stok Keluar</option></select></div>
-                <div class="form-group"><label for="jumlah">Jumlah</label><input type="number" name="jumlah" id="jumlah" min="0.01" step="0.01" placeholder="Misalnya 5" required></div>
-                <div class="form-group"><label for="keterangan">Keterangan (opsional)</label><input type="text" name="keterangan" id="keterangan" maxlength="50" placeholder="Misalnya pembelian bahan"></div>
+                <div class="form-group">
+                    <label for="id_ingredient">Pilih Bahan</label>
+                    <select name="id_ingredient" id="id_ingredient" required>
+                        <option value="">Pilih bahan</option>
+                        <?php foreach ($daftarBahan as $b): ?>
+                            <option value="<?= htmlspecialchars((string)$b['_id']) ?>">
+                                <?= htmlspecialchars($b['nama_bahan'] ?? 'Tanpa nama') ?> — stok <?= angkaTransaksi($b['stok'] ?? 0) ?> <?= htmlspecialchars($b['satuan'] ?? '') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="dicatat_oleh">Dicatat oleh</label>
+                    <input type="text" name="dicatat_oleh" id="dicatat_oleh" maxlength="80" placeholder="Misalnya: Chef / Admin Dapur" required>
+                </div>
+                <div class="form-group">
+                    <label for="jenis_transaksi">Jenis Transaksi</label>
+                    <select name="jenis_transaksi" id="jenis_transaksi" required>
+                        <option value="">Pilih jenis</option>
+                        <option value="masuk">Stok Masuk</option>
+                        <option value="keluar">Stok Keluar</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="jumlah">Jumlah</label>
+                    <input type="number" name="jumlah" id="jumlah" min="0.01" step="0.01" placeholder="Misalnya 5" required>
+                </div>
+                <div class="form-group">
+                    <label for="keterangan">Keterangan (opsional)</label>
+                    <input type="text" name="keterangan" id="keterangan" maxlength="50" placeholder="Misalnya pembelian bahan">
+                </div>
             </div>
-            <button type="submit" class="primary-button">Simpan Transaksi</button>
+            <div class="form-actions">
+                <button type="submit" class="primary-button">Simpan Transaksi</button>
+            </div>
         </form>
         <?php endif; ?>
     </section>
+
     <section class="pantry-panel">
-        <div class="pantry-toolbar"><div><p class="eyebrow">CATATAN AKTIVITAS</p><h2>Riwayat Transaksi Terbaru</h2></div></div>
-        <div class="table-wrapper"><table class="pantry-table"><thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Pengguna</th><th>Keterangan</th></tr></thead><tbody>
-        <?php if ($riwayat && mysqli_num_rows($riwayat)>0): while ($r=mysqli_fetch_assoc($riwayat)): ?>
-            <tr><td><?= date("d/m/Y H:i", strtotime($r["tanggal_transaksi"])) ?></td><td><strong><?= htmlspecialchars($r["nama_bahan"]) ?></strong></td><td><span class="status <?= $r["jenis_transaksi"]==="masuk" ? "healthy" : "low" ?>"><?= htmlspecialchars(ucfirst($r["jenis_transaksi"])) ?></span></td><td><?= ($r["jenis_transaksi"]==="masuk" ? "+" : "−") . angkaTransaksi($r["jumlah"]) . " " . htmlspecialchars($r["satuan"]) ?></td><td><?= htmlspecialchars($r["nama"]) ?></td><td><?= htmlspecialchars($r["keterangan"] ?? "") ?></td></tr>
-        <?php endwhile; else: ?><tr><td colspan="6" class="empty-state">Belum ada transaksi.</td></tr><?php endif; ?>
-        </tbody></table></div>
+        <div class="pantry-toolbar">
+            <div><p class="eyebrow">CATATAN AKTIVITAS</p><h2>Riwayat Transaksi Terbaru</h2></div>
+        </div>
+        <div class="table-wrapper">
+            <table class="pantry-table">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>Bahan</th>
+                        <th>Jenis</th>
+                        <th>Jumlah</th>
+                        <th>Dicatat oleh</th>
+                        <th>Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!empty($riwayat)): ?>
+                    <?php foreach ($riwayat as $r): ?>
+                        <?php
+                        $waktu = "-";
+                        if (isset($r["tanggal_transaksi"]) && $r["tanggal_transaksi"] instanceof MongoDB\BSON\UTCDateTime) {
+                            $waktu = $r["tanggal_transaksi"]
+                                ->toDateTime()
+                                ->setTimezone(new DateTimeZone("Asia/Jakarta"))
+                                ->format("d/m/Y H:i");
+                        }
+                        $jenisTrx = $r["jenis_transaksi"] ?? "masuk";
+                        ?>
+                        <tr>
+                            <td><?= htmlspecialchars($waktu) ?></td>
+                            <td><strong><?= htmlspecialchars($r["nama_bahan"] ?? "-") ?></strong></td>
+                            <td>
+                                <span class="status <?= $jenisTrx === "masuk" ? "healthy" : "low" ?>">
+                                    <?= htmlspecialchars(ucfirst($jenisTrx)) ?>
+                                </span>
+                            </td>
+                            <td>
+                                <?= ($jenisTrx === "masuk" ? "+" : "−") . angkaTransaksi($r["jumlah"] ?? 0) . " " . htmlspecialchars($r["satuan"] ?? "") ?>
+                            </td>
+                            <td><?= htmlspecialchars($r["dicatat_oleh"] ?? "-") ?></td>
+                            <td><?= htmlspecialchars($r["keterangan"] ?? "") ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr><td colspan="6" class="empty-state">Belum ada transaksi.</td></tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
     </section>
-    <footer class="footer"><p>© 2026 Makan.Beres.Gas</p><p>Trigger bekerja di database ✦</p></footer>
+    <footer class="footer"><p>© 2026 Makan.Beres.Gas</p><p>Riwayat tersimpan di MongoDB ✦</p></footer>
 </main>
 </body>
 </html>

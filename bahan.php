@@ -266,21 +266,54 @@ $aman = $totalBahan - $stokRendah;
 
                             // Daftar ikon berdasarkan nama bahan
                             $ikonBahan = [
+                                //Bahan makanan pokok
                                 'beras' => '🍚',
-                                'minyak goreng' => '🛢️',
+                                'tepung' => '🌾',
+                                'roti' => '🍞',
+                                'mie' => '🍜',
+                                'pasta' => '🍝',
+                                'kentang' => '🥔',
+
+                                //Protein & Daging
+                                'ikan' => '🐟',
+                                'udang' => '🦐',
                                 'telur' => '🥚',
                                 'daging sapi' => '🥩',
                                 'daging ayam' => '🍗',
+                                'kepiting' => '🦀',
+                                'cumi' => '🦑',
+                                'gurita' => '🐙',
+
+                                //rempah & bumbu
                                 'cabai merah' => '🌶️',
                                 'bawang merah' => '🧅',
                                 'bawang putih' => '🧄',
-                                'wortel' => '🥕',
-                                'kentang' => '🥔',
-                                'ikan' => '🐟',
-                                'udang' => '🦐',
-                                'tomat' => '🍅',
+                                'bawang bombay' => '🧅',
                                 'garam' => '🧂',
-                                'gula' => '🍬'
+                                'gula' => '🫙',
+                                'jahe' => '🫚',
+                                'kecap asin' => '🥫',
+                                'kecap manis' => '🥫',
+                                'saus tomat' => '🫙',
+                                'minyak goreng' => '🛢️',
+                                'minyak zaitun' => '🫒',
+
+                                //Sayuran & Buah
+                                'selada' => '🥬',
+                                'wortel' => '🥕',
+                                'mentimun' => '🥒',
+                                'paprika' => '🫑',
+                                'terong' => '🍆',
+                                'jagung' => '🌽',
+                                'brokoli' => '🥦',
+                                'kangkung' => '🥬',
+                                'lemon' => '🍋',
+                                'alpukat' => '🥑',
+                                'pisang' => '🍌',
+                                'jeruk' => '🍊',
+                                'kelapa' => '🥥',
+                                'tomat' => '🍅',
+
                             ];
 
                             $ikon = $ikonBahan[$namaBahan] ?? '📦';
@@ -289,7 +322,7 @@ $aman = $totalBahan - $stokRendah;
                             $satuan = $b['satuan'] ?? '';
                             ?>
 
-                            <tr>
+                             <tr>
                                 <td>
                                     <div class="ingredient-info">
                                         <div class="ingredient-symbol">
@@ -318,15 +351,60 @@ $aman = $totalBahan - $stokRendah;
                                         <?= ((float)$stok <= 5) ? 'Perlu dicek' : 'Stok Cukup' ?>
                                     </span>
                                 </td>
-                                
+
                                 <td>
-                                    <a href="bahan.php?edit=<?= urlencode($idStr) ?>#formBahan">Edit</a>
-                                    <form method="post" action="bahan.php" style="display:inline;" onsubmit="return confirm('Hapus bahan ini?');">
-                                        <input type="hidden" name="aksi" value="hapus_bahan">
-                                        <input type="hidden" name="id" value="<?= htmlspecialchars($idStr) ?>">
-                                        <button type="submit">Hapus</button>
-                                    </form>
+                                    <div style="display:flex; align-items:center; gap:10px;">
+
+                                        <!-- TOMBOL EDIT -->
+                                        <a href="bahan.php?edit=<?= urlencode($idStr) ?>#formBahan"
+                                        style="
+                                            display:inline-block;
+                                            padding:9px 16px;
+                                            background:#242624;
+                                            color:#ff9a50;
+                                            border:1px solid #ff6b1a;
+                                            border-radius:7px;
+                                            text-decoration:none;
+                                            font-size:12px;
+                                            font-weight:bold;
+                                            cursor:pointer;
+                                        ">
+                                            Edit
+                                        </a>
+
+                                        <!-- TOMBOL HAPUS -->
+                                        <form method="post"
+                                            action="bahan.php"
+                                            style="display:inline;"
+                                            onsubmit="return confirm('Hapus bahan ini?');">
+
+                                            <input type="hidden" name="aksi" value="hapus_bahan">
+
+                                            <input type="hidden" name="id"
+                                                value="<?= htmlspecialchars($idStr) ?>">
+
+                                            <button type="submit"
+                                                    style="
+                                                        display:inline-block;
+                                                        padding:9px 16px;
+                                                        background:#3a211f;
+                                                        color:#ff7770;
+                                                        border:1px solid #e74c3c;
+                                                        border-radius:7px;
+                                                        font-size:12px;
+                                                        font-weight:bold;
+                                                        cursor:pointer;
+                                                        appearance:none;
+                                                        -webkit-appearance:none;
+                                                    ">
+                                                Hapus
+                                            </button>
+
+                                        </form>
+
+                                    </div>
                                 </td>
+
                             </tr>
 
                         <?php endforeach; ?>
@@ -367,7 +445,27 @@ $aman = $totalBahan - $stokRendah;
             </div>
             <button type="submit" class="primary-button"><?= $Bahanedit ? 'Simpan Perubahan' : 'Simpan Bahan' ?></button>
             <?php if ($Bahanedit): ?>
-                <a href="bahan.php">Batal</a>
+                
+            <a href="bahan.php"
+            style="
+                display:inline-flex;
+                align-items:center;
+                justify-content:center;
+                padding:13px 20px;
+                margin-left:10px;
+                background:#242624;
+                color:#b8b8b8;
+                border:1px solid #555b55;
+                border-radius:8px;
+                text-decoration:none;
+                font-size:12px;
+                font-weight:bold;
+                cursor:pointer;
+                transition:0.2s ease;
+            ">
+                Batal
+            </a>
+
             <?php endif; ?>
         </form>
     </section>

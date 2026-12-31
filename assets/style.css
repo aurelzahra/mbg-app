@@ -1402,3 +1402,110 @@ body {
     border-color: rgba(231, 76, 60, 0.3);
 }
 
+/* FIX TOMBOL AKSI BAHAN BAKU */
+
+.action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.action-group .btn-edit,
+.action-group .btn-hapus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 15px;
+    border-radius: 7px;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none !important;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+/* TOMBOL EDIT */
+.action-group .btn-edit {
+    background: rgba(255, 107, 26, 0.10);
+    color: #ff9a50 !important;
+    border: 1px solid rgba(255, 107, 26, 0.35);
+}
+
+.action-group .btn-edit:hover {
+    background: #ff6b1a;
+    color: #101110 !important;
+    border-color: #ff6b1a;
+}
+
+/* TOMBOL HAPUS */
+.action-group .btn-hapus {
+    background: rgba(231, 76, 60, 0.12);
+    color: #ff6b6b !important;
+    border: 1px solid rgba(231, 76, 60, 0.35);
+}
+
+.action-group .btn-hapus:hover {
+    background: #e74c3c;
+    color: #ffffff !important;
+    border-color: #e74c3c;
+}
+
+/* TOMBOL BATAL */
+.btn-batal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 13px 18px;
+    margin-left: 8px;
+    background: transparent;
+    color: #969994 !important;
+    border: 1px solid #303330;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none !important;
+    transition: 0.2s ease;
+}
+
+.btn-batal:hover {
+    color: #ff9a50 !important;
+    border-color: #ff9a50;
+}
+
+/* FIX FINAL TOMBOL BAHAN BAKU */
+
+a.btn-edit {
+    display: inline-block !important;
+    padding: 9px 15px !important;
+    background: #242624 !important;
+    color: #ff9a50 !important;
+    border: 1px solid #ff6b1a !important;
+    border-radius: 7px !important;
+    text-decoration: none !important;
+    font-size: 12px !important;
+    font-weight: bold !important;
+}
+
+button.btn-hapus {
+    display: inline-block !important;
+    padding: 9px 15px !important;
+    background: #3a211f !important;
+    color: #ff7770 !important;
+    border: 1px solid #e74c3c !important;
+    border-radius: 7px !important;
+    font-size: 12px !important;
+    font-weight: bold !important;
+    cursor: pointer !important;
+}
+
+a.btn-batal {
+    display: inline-block !important;
+    padding: 13px 18px !important;
+    background: transparent !important;
+    color: #ff9a50 !important;
+    border: 1px solid #303330 !important;
+    border-radius: 8px !important;
+    text-decoration: none !important;
+}
