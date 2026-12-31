@@ -120,16 +120,53 @@ $transaksiTerbaru = $transaksiCollection->find(
                             $namaBahan = strtolower($b['nama_bahan'] ?? '');
 
                             $ikonBahan = [
+                                 //Bahan makanan pokok
                                 'beras' => '🍚',
-                                'ayam' => '🍗',
+                                'tepung' => '🌾',
+                                'roti' => '🍞',
+                                'mie' => '🍜',
+                                'pasta' => '🍝',
+                                'kentang' => '🥔',
+
+                                //Protein & Daging
                                 'ikan' => '🐟',
-                                'sayur' => '🥦',
-                                'buah' => '🍎',
+                                'udang' => '🦐',
                                 'telur' => '🥚',
-                                'susu' => '🥛',
-                                'gula' => '🍬',
+                                'daging sapi' => '🥩',
+                                'daging ayam' => '🍗',
+                                'kepiting' => '🦀',
+                                'cumi' => '🦑',
+                                'gurita' => '🐙',
+
+                                //rempah & bumbu
+                                'cabai merah' => '🌶️',
+                                'bawang merah' => '🧅',
+                                'bawang putih' => '🧄',
+                                'bawang bombay' => '🧅',
                                 'garam' => '🧂',
-                                'minyak' => '🛢️'
+                                'gula' => '🫙',
+                                'jahe' => '🫚',
+                                'kecap asin' => '🥫',
+                                'kecap manis' => '🥫',
+                                'saus tomat' => '🫙',
+                                'minyak goreng' => '🛢️',
+                                'minyak zaitun' => '🫒',
+
+                                //Sayuran & Buah
+                                'selada' => '🥬',
+                                'wortel' => '🥕',
+                                'mentimun' => '🥒',
+                                'paprika' => '🫑',
+                                'terong' => '🍆',
+                                'jagung' => '🌽',
+                                'brokoli' => '🥦',
+                                'kangkung' => '🥬',
+                                'lemon' => '🍋',
+                                'alpukat' => '🥑',
+                                'pisang' => '🍌',
+                                'jeruk' => '🍊',
+                                'kelapa' => '🥥',
+                                'tomat' => '🍅',
                             ];
 
                             $ikon = $ikonBahan[$namaBahan] ?? '📦';
