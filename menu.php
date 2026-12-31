@@ -4,22 +4,99 @@ require_once __DIR__ . "/koneksi.php";
 $pesan = "";
 $jenisPesan = "success";
 
-$menuCollection = $db->selectCollection('menus');
+$menuCollection = $conn->selectCollection('menus');
+// Proses hapus menu (Soft Delete)
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST" &&
+    ($_POST["aksi"] ?? "") === "hapus_menu"
+) {
+    $idMenu = $_POST["id_menu"] ?? "";
 
-// Proses tambah menu
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    try {
+        $objectId = new MongoDB\BSON\ObjectId($idMenu);
+
+        $hasilHapus = $menuCollection->updateOne(
+            ['_id' => $objectId],
+            [
+                '$set' => [
+                    'deleted_at' => new MongoDB\BSON\UTCDateTime()
+                ]
+            ]
+        );
+
+        if ($hasilHapus->getModifiedCount() === 0) {
+            throw new Exception("Menu tidak ditemukan.");
+        }
+
+        header("Location: menu.php?status=hapus");
+        exit;
+
+    } catch (Throwable $e) {
+        $pesan = "Menu gagal dihapus.";
+        $jenisPesan = "error";
+    }
+}
+
+// Proses tambah menu dan upload foto
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST" &&
+    ($_POST["aksi"] ?? "") !== "hapus_menu"
+) {
+
     $nama = trim($_POST["nama_menu"] ?? "");
     $deskripsi = trim($_POST["deskripsi"] ?? "");
+
+    $foto = $_FILES["foto"] ?? null;
 
     if ($nama === "") {
         $pesan = "Nama menu wajib diisi.";
         $jenisPesan = "error";
+    } elseif (!$foto || $foto["error"] !== UPLOAD_ERR_OK) {
+        $pesan = "Foto menu wajib dipilih.";
+        $jenisPesan = "error";
+    } elseif ($foto["size"] > 2 * 1024 * 1024) {
+        $pesan = "Ukuran foto maksimal 2 MB.";
+        $jenisPesan = "error";
     } else {
+
         try {
+            // Memeriksa jenis file sebenarnya
+            $mime = (new finfo(FILEINFO_MIME_TYPE))
+                ->file($foto["tmp_name"]);
+
+            $formatFoto = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp'
+            ];
+
+            if (!isset($formatFoto[$mime])) {
+                throw new Exception("Format foto harus JPG, PNG, atau WEBP.");
+            }
+
+            // Membuat nama file unik
+            $namaFile = bin2hex(random_bytes(16))
+                . "." . $formatFoto[$mime];
+
+            $folderFoto = __DIR__ . "/image/menu/";
+
+            if (!is_dir($folderFoto)) {
+                mkdir($folderFoto, 0755, true);
+            }
+
+            $lokasiFoto = $folderFoto . $namaFile;
+            $pathFoto = "image/menu/" . $namaFile;
+
+            // Memindahkan foto ke folder project
+            if (!move_uploaded_file($foto["tmp_name"], $lokasiFoto)) {
+                throw new Exception("Foto gagal disimpan.");
+            }
+
+            // Menyimpan informasi menu ke MongoDB
             $menuCollection->insertOne([
                 'nama_menu' => $nama,
                 'deskripsi' => $deskripsi,
-                'foto' => null,
+                'foto' => $pathFoto,
                 'deleted_at' => null,
                 'created_at' => new MongoDB\BSON\UTCDateTime()
             ]);
@@ -27,11 +104,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: menu.php?status=tambah");
             exit;
         } catch (Throwable $e) {
-            $pesan = "Menu gagal ditambahkan.";
+            if (isset($lokasiFoto) && file_exists($lokasiFoto)) {
+                unlink($lokasiFoto);
+            }
+
+            $pesan = $e->getMessage();
             $jenisPesan = "error";
         }
     }
 }
+
 
 // Pesan setelah berhasil menambahkan menu
 if (($_GET["status"] ?? "") === "tambah") {
@@ -64,29 +146,157 @@ $totalMenu = $menuCollection->countDocuments([
 ]);
 ?>
 
-<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Menu | MBG</title><link rel="stylesheet" href="assets/style.css"></head><body>
-<header class="topbar">
-    <a href="index.php" class="brand">
-        <div class="brand-icon">✦</div>
-        <div class="brand-name">
-            <h2>Makan<span>.Beres.</span>Gas</h2>
-            <small>DAPUR LEBIH TERATUR</small>
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu | MBG</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+
+<body>
+    <header class="topbar">
+        <a href="index.php" class="brand">
+            <div class="brand-icon">✦</div>
+            <div class="brand-name">
+                <h2>Makan<span>.Beres.</span>Gas</h2>
+                <small>DAPUR LEBIH TERATUR</small>
+            </div>
+        </a>
+        <nav class="navigation">
+            <a href="index.php" class="">Dashboard</a>
+            <a href="menu.php" class="active">Menu</a>
+            <a href="bahan.php" class="">Bahan Baku</a>
+            <a href="transaksi_stok.php" class="">Transaksi Stok</a>
+        </nav>
+        <div class="nav-profile">
+            <div class="profile-avatar">M</div>
         </div>
-    </a>
-    <nav class="navigation">
-        <a href="index.php" class="">Dashboard</a>
-        <a href="menu.php" class="active">Menu</a>
-        <a href="bahan.php" class="">Bahan Baku</a>
-        <a href="transaksi_stok.php" class="">Transaksi Stok</a>
-    </nav>
-    <div class="nav-profile"><div class="profile-avatar">M</div></div>
-</header>
-<main class="container pantry-page">
-<section class="pantry-hero"><div><p class="eyebrow">DAPUR / DAFTAR MENU</p><h1>Menu pilihan,<br><span>siap disajikan.</span></h1><p class="pantry-description">Kelola nama dan deskripsi menu yang tersedia di Makan.Beres.Gas.</p></div></section>
-<?php if ($pesan): ?><div class="notice notice-success"><?= htmlspecialchars($pesan) ?></div><?php endif; ?>
-<section class="pantry-panel"><div class="pantry-toolbar"><div><p class="eyebrow">DATA MENU</p><h2>Daftar Menu</h2></div><form class="search-box" method="get"><span>⌕</span><input type="search" name="cari" placeholder="Cari menu..." value="<?= htmlspecialchars($cari) ?>"><button class="search-submit" type="submit">Cari</button></form></div>
-<div class="table-wrapper"><table class="pantry-table"><thead><tr><th>Nama Menu</th><th>Deskripsi</th></tr></thead><tbody>
-<?php if ($daftar && mysqli_num_rows($daftar)>0): while($m=mysqli_fetch_assoc($daftar)): ?><tr><td><strong><?= htmlspecialchars($m["nama_menu"]) ?></strong></td><td><?= nl2br(htmlspecialchars($m["deskripsi"] ?? "")) ?></td></tr><?php endwhile; else: ?><tr><td colspan="2" class="empty-state">Menu tidak ditemukan.</td></tr><?php endif; ?>
-</tbody></table></div></section>
-<section class="add-ingredient-panel" style="display:block;"><div class="pantry-toolbar"><div><p class="eyebrow">FORM DATA</p><h2>Tambah Menu</h2></div></div><form method="post"><div class="form-grid"><div class="form-group"><label for="nama_menu">Nama Menu</label><input id="nama_menu" name="nama_menu" maxlength="100" required placeholder="Contoh: Menu Spesial Hari Ini"></div><div class="form-group"><label for="deskripsi">Deskripsi Menu</label><textarea id="deskripsi" name="deskripsi" rows="4" placeholder="Tuliskan komposisi atau penjelasan menu"></textarea></div></div><button class="primary-button" type="submit">Simpan Menu</button></form></section>
-<footer class="footer"><p>© 2026 Makan.Beres.Gas</p><p>Menu dapur MBG ✦</p></footer></main></body></html>
+    </header>
+    <main class="container pantry-page">
+        <section class="pantry-hero">
+            <div>
+                <p class="eyebrow">DAPUR / DAFTAR MENU</p>
+                <h1>Menu pilihan,<br><span>siap disajikan.</span></h1>
+                <p class="pantry-description">Kelola nama dan deskripsi menu yang tersedia di Makan.Beres.Gas.</p>
+            </div>
+        </section>
+        <?php if ($pesan): ?><div class="notice notice-success"><?= htmlspecialchars($pesan) ?></div><?php endif; ?>
+        <section class="pantry-panel">
+            <div class="pantry-toolbar">
+                <div>
+                    <p class="eyebrow">DATA MENU</p>
+                    <h2>Daftar Menu</h2>
+                </div>
+                <form class="search-box" method="get"><span>⌕</span><input type="search" name="cari" placeholder="Cari menu..." value="<?= htmlspecialchars($cari) ?>"><button class="search-submit" type="submit">Cari</button></form>
+            </div>
+
+            <div class="menu-card-grid">
+
+                <?php if (!empty($daftar)): ?>
+
+                    <?php foreach ($daftar as $m): ?>
+
+                        <article class="menu-card">
+
+                            <div class="menu-card-image">
+
+                                <?php if (!empty($m['foto'])): ?>
+
+                                    <img
+                                        src="<?= htmlspecialchars($m['foto']) ?>"
+                                        alt="<?= htmlspecialchars($m['nama_menu']) ?>">
+
+                                <?php else: ?>
+
+                                    <div class="menu-image-placeholder">
+                                        🍽️
+                                    </div>
+
+                                <?php endif; ?>
+
+                            </div>
+
+                            <div class="menu-card-content">
+
+                                <h3>
+                                    <?= htmlspecialchars($m['nama_menu'] ?? 'Tanpa nama') ?>
+                                </h3>
+
+                                <p>
+                                    <?= htmlspecialchars(
+                                        $m['deskripsi'] ?? 'Belum ada deskripsi menu.'
+                                    ) ?>
+                                </p>
+
+                                <div class="menu-card-actions">
+                                    <a href="edit_menu.php?id=<?= urlencode((string)$m['_id']) ?>" class="edit-button">
+                                        Edit 
+                                    </a>
+
+                                    <form method="post" onsubmit="return confirm('Yakin ingin menghapus menu ini?')">
+                                        <input type="hidden" name="aksi" value="hapus_menu">
+
+                                        <input
+                                            type="hidden"
+                                            name="id_menu"
+                                            value="<?= htmlspecialchars((string)$m['_id']) ?>"
+                                        >
+
+                                        <button type="submit" class="delete-button">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                <?php else: ?>
+
+                    <div class="empty-state">
+                        Menu belum tersedia. Silakan tambahkan menu melalui form di bawah.
+                    </div>
+
+                <?php endif; ?>
+
+            </div>
+        </section>
+
+        <section class="add-ingredient-panel" style="display:block;">
+            <div class="pantry-toolbar">
+                <div>
+                    <p class="eyebrow">FORM DATA</p>
+                    <h2>Tambah Menu</h2>
+                </div>
+            </div>
+            <form method="post" enctype="multipart/form-data">
+                <div class="form-grid">
+                    <div class="form-group"><label for="nama_menu">Nama Menu</label><input id="nama_menu" name="nama_menu" maxlength="100" required placeholder="Contoh: Menu Spesial Hari Ini"></div>
+                    <div class="form-group"><label for="deskripsi">Deskripsi Menu</label><textarea id="deskripsi" name="deskripsi" rows="4" placeholder="Tuliskan komposisi atau penjelasan menu"></textarea></div>
+                    <div class="form-group">
+                        <label for="foto">Foto Menu</label>
+                        <input
+                            type="file"
+                            id="foto"
+                            name="foto"
+                            accept="image/jpeg,image/png,image/webp"
+                            required
+                        >
+                    </div>
+                </div><button class="primary-button" type="submit">Simpan Menu</button>
+            </form>
+        </section>
+        <footer class="footer">
+            <p>© 2026 Makan.Beres.Gas</p>
+            <p>Menu dapur MBG ✦</p>
+        </footer>
+    </main>
+</body>
+
+</html>
