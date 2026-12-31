@@ -1,11 +1,18 @@
 <?php
+session_start();
+
+if (!isset($_SESSION["user_id"])) {
+    header("Location: login.php");
+    exit;
+}
+
 require_once __DIR__ . '/koneksi.php';
 
 $pesan = "";
 $jenisPesan = "success";
 
-$bahanCollection = $db->selectCollection('ingredients');
-$riwayatCollection = $db->selectCollection('stock_transactions');
+$bahanCollection = $conn->selectCollection('ingredients');
+$riwayatCollection = $conn->selectCollection('stock_transactions');
 
 function angkaTransaksi($nilai) {
     return number_format((float)$nilai, 2, ",", ".");
@@ -32,7 +39,7 @@ $activeFilter = [
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $idBahan = trim($_POST["id_ingredient"] ?? "");
     $oidBahan = parseObjectId($idBahan);
-    $dicatatOleh = trim($_POST["dicatat_oleh"] ?? "");
+    $dicatatOleh = $_SESSION["nama"] ?? "Pengguna";
     $jenis = $_POST["jenis_transaksi"] ?? "";
     $jumlah = $_POST["jumlah"] ?? "";
     $ket = trim($_POST["keterangan"] ?? "");
@@ -137,7 +144,15 @@ $riwayat = $riwayatCollection->find(
         <a href="bahan.php" class="">Bahan Baku</a>
         <a href="transaksi_stok.php" class="active">Transaksi Stok</a>
     </nav>
-    <div class="nav-profile"><div class="profile-avatar">M</div></div>
+    <div class="nav-profile">
+        <div class="profile-avatar">
+            <?= strtoupper(substr($_SESSION["nama"] ?? "U", 0, 1)) ?>
+        </div>
+        <a href="logout.php" class="logout-button"
+            onclick="return confirm('Apakah Anda yakin ingin logout?');">
+            Logout
+        </a>
+    </div>
 </header>
 <main class="container pantry-page">
     <section class="pantry-hero">
@@ -175,10 +190,7 @@ $riwayat = $riwayatCollection->find(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label for="dicatat_oleh">Dicatat oleh</label>
-                    <input type="text" name="dicatat_oleh" id="dicatat_oleh" maxlength="80" placeholder="Misalnya: Chef / Admin Dapur" required>
-                </div>
+                
                 <div class="form-group">
                     <label for="jenis_transaksi">Jenis Transaksi</label>
                     <select name="jenis_transaksi" id="jenis_transaksi" required>

@@ -1,11 +1,19 @@
 <?php
+session_start();
+
+// Cek apakah pengguna sudah login
+if (!isset($_SESSION["user_id"])) {
+    header("Location: login.php");
+    exit;
+}
+
 require_once __DIR__ . '/koneksi.php';
 
 $pesan = "";
 $jenisPesan = "success";
 
 // Mengambil collection bahan baku
-$bahanCollection = $db->selectCollection('ingredients');
+$bahanCollection = $conn->selectCollection('ingredients');
 
 // Fungsi format angka
 function angkaBahan($nilai) {
@@ -206,7 +214,7 @@ $stokRendah = $bahanCollection->countDocuments([
 $aman = $totalBahan - $stokRendah;
 ?>
 
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">

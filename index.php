@@ -1,14 +1,31 @@
 <?php
-require_once __DIR__ . '/koneksi.php';
+session_start();
+
+if (!isset($_SESSION["user_id"])) {
+    require_once __DIR__ . "/koneksi.php";
+
+    $usersCollection = $conn->selectCollection("users");
+    $jumlahAkun = $usersCollection->countDocuments();
+
+    if ($jumlahAkun === 0) {
+        header("Location: register.php");
+    } else {
+        header("Location: login.php");
+    }
+
+    exit;
+}
+
+require_once __DIR__ . "/koneksi.php";
 
 function angka($nilai) {
     return number_format((float)$nilai, 2, ',', '.');
 }
 
 // Mengambil collection dari MongoDB
-$bahanCollection = $db->selectCollection('ingredients');
-$menuCollection = $db->selectCollection('menus');
-$transaksiCollection = $db->selectCollection('stock_transactions');
+$bahanCollection = $conn->selectCollection('ingredients');
+$menuCollection = $conn->selectCollection('menus');
+$transaksiCollection = $conn->selectCollection('stock_transactions');
 
 // Menghitung jumlah bahan, menu, dan stok rendah
 $totalBahan = $bahanCollection->countDocuments([
@@ -45,11 +62,11 @@ $totalTrans = $transaksiCollection->countDocuments([
     'tanggal_transaksi' => $filterTanggal
 ]);
 
-// Mengambil 5 bahan terbaru berdasarkan nama
+// Mengambil 5 bahan terbaru berdasarkan waktu ditambahkan
 $bahanTerbaru = $bahanCollection->find(
     ['deleted_at' => null],
     [
-        'sort' => ['nama_bahan' => 1],
+        'sort' => ['created_at' => -1],
         'limit' => 5
     ]
 )->toArray();
@@ -87,7 +104,15 @@ $transaksiTerbaru = $transaksiCollection->find(
         <a href="bahan.php" class="">Bahan Baku</a>
         <a href="transaksi_stok.php" class="">Transaksi Stok</a>
     </nav>
-    <div class="nav-profile"><div class="profile-avatar">M</div></div>
+    <div class="nav-profile">
+        <div class="profile-avatar">
+            <?= strtoupper(substr($_SESSION["nama"] ?? "U", 0, 1)) ?>
+        </div>
+        <a href="logout.php" class="logout-button"
+        onclick="return confirm('Apakah Anda yakin ingin logout?');">
+        Logout
+    </a>
+    </div>
 </header>
 <main class="container">
     <section class="hero">
