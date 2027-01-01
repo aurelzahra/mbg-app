@@ -1510,7 +1510,7 @@ a.btn-batal {
     text-decoration: none !important;
 }
 /* ==============================
-   MENU CARD
+   MENUCARD
 ============================== */
 
 .menu-card-grid {
@@ -1536,7 +1536,7 @@ a.btn-batal {
 
 .menu-card-image {
     width: 100%;
-    height: 200px;
+    height: 230px;
     overflow: hidden;
     background: #292c27;
 }
@@ -1544,7 +1544,7 @@ a.btn-batal {
 .menu-card-image img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
 }
 
@@ -1575,7 +1575,7 @@ a.btn-batal {
     margin: 0;
 }
 
-/* RESPONSIVE MENU CARD */
+/* RESPONSIVE MENUCARD */
 
 @media (max-width: 900px) {
     .menu-card-grid {
@@ -1597,7 +1597,7 @@ a.btn-batal {
         padding: 16px;
     }
 }
-/* Tombol hapus menu */
+/* Tombol hapus menu*/
 .delete-button {
     margin-top: 15px;
     padding: 10px 18px;
@@ -1615,7 +1615,7 @@ a.btn-batal {
 .delete-button:hover {
     background: #b83232;
 }
-/* Tombol edit menu */
+/* Tombol edit menu*/
 .edit-button {
     display: inline-block;
     margin-top: 15px;
@@ -1643,7 +1643,7 @@ a.btn-batal {
 .menu-card-actions form {
     margin: 0;
 }
-/* Halaman Edit Menu */
+/* Halaman Edit Menu*/
 .edit-menu-container {
     max-width: 1100px;
     margin: 40px auto;
@@ -1920,4 +1920,144 @@ a.btn-batal {
     background: transparent;
     color: #f0a35e;
     transform: translateY(-50%);
+}
+.inspiration-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+/* Foto pada halaman detail inspirasi menu */
+.detail-recipe-image {
+    width: 100%;
+    min-height: 280px;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #292c27;
+    border-radius: 12px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+.detail-recipe-image img {
+    max-width: 100%;
+    max-height: 380px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    border-radius: 10px;
+}
+/* Bagian informasi detail resep */
+.detail-recipe-section {
+    margin-top: 30px;
+    padding: 24px;
+    background: #22251f;
+    border: 1px solid #34382f;
+    border-radius: 12px;
+}
+
+.detail-recipe-section h2 {
+    margin: 0 0 20px;
+    color: #f5f2e9;
+    font-size: 22px;
+}
+
+/* Daftar bahan */
+.detail-ingredient-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.detail-ingredient-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 0;
+    border-bottom: 1px solid #393d34;
+    color: #e5e5dc;
+    font-size: 14px;
+}
+
+.detail-ingredient-list li:last-child {
+    border-bottom: none;
+}
+
+/* Langkah memasak */
+.detail-instructions {
+    color: #d5d5ca;
+    font-size: 15px;
+    line-height: 1.8;
+    margin: 0;
+}
+/* Tombol kembali halaman detail resep */
+.detail-back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 25px;
+    padding: 12px 20px;
+    background: #ff6b1a;
+    color: #101110;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    transition: 0.2s ease;
+}
+
+.detail-back-button:hover {
+    background: #ff853d;
+    transform: translateX(-3px);
+}
+/* Filter negara Inspirasi Menu */
+.inspiration-filter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 15px 0 25px;
+}
+
+.inspiration-filter label {
+    color: #e5e5dc;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.inspiration-filter select {
+    min-width: 200px;
+    padding: 11px 14px;
+    background: #22251f;
+    color: #f5f2e9;
+    border: 1px solid #454a3f;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.inspiration-filter select:focus {
+    outline: none;
+    border-color: #ff6b1a;
+}
+/* Tombol video tutorial */
+.detail-video-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 15px;
+    padding: 12px 18px;
+    background: #ff6b1a;
+    color: #101110;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    transition: 0.2s ease;
+}
+
+.detail-video-button:hover {
+    background: #ff853d;
+    transform: translateY(-2px);
 }

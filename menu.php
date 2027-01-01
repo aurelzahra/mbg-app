@@ -176,6 +176,7 @@ $totalMenu = $menuCollection->countDocuments([
         <nav class="navigation">
             <a href="index.php" class="">Dashboard</a>
             <a href="menu.php" class="active">Menu</a>
+            <a href="inspirasi_menu.php" class="">Inspirasi Menu</a>
             <a href="bahan.php" class="">Bahan Baku</a>
             <a href="transaksi_stok.php" class="">Transaksi Stok</a>
         </nav>
