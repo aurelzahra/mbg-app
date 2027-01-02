@@ -219,13 +219,14 @@ $aman = $totalBahan - $stokRendah;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bahan Baku | Makan.Beres.Gas</title>
+    <title>Bahan Baku | MBG</title>
+    <link rel="icon" type="image/png" href="assets/mbg-favicon.png">
     <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <header class="topbar">
     <a href="index.php" class="brand">
-        <div class="brand-icon">✦</div>
+        <img src="assets/mbg-logo-utama.png" alt="Logo MBG" class="brand-logo">
         <div class="brand-name">
             <h2>Makan<span>.Beres.</span>Gas</h2>
             <small>DAPUR LEBIH TERATUR</small>
@@ -238,8 +239,43 @@ $aman = $totalBahan - $stokRendah;
         <a href="bahan.php" class="active">Bahan Baku</a>
         <a href="transaksi_stok.php" class="">Transaksi Stok</a>
     </nav>
-    <div class="nav-profile"><div class="profile-avatar">M</div></div>
+
+    <div class="nav-profile">
+        <div class="profile-avatar">
+            <?= strtoupper(substr($_SESSION["nama"] ?? "U", 0, 1)) ?>
+        </div>
+
+        <div class="profile-actions">
+            <a href="sampah.php" class="profile-action trash-button" title="Tempat Sampah">
+                <svg viewBox="0 0 24 24" width="19" height="19"
+                    fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18"/>
+                    <path d="M8 6V4h8v2"/>
+                    <path d="M19 6l-1 14H6L5 6"/>
+                    <path d="M10 11v5M14 11v5"/>
+                </svg>
+            </a>
+
+            <form action="logout.php" method="post" style="margin:0;">
+                <button type="submit" 
+                    class="profile-action logout-button"
+                    title="Logout"
+                    onclick="return confirm('Apakah anda yakin ingin keluar?');">
+
+                    <svg viewBox="0 0 24 24" width="19" height="19"
+                        fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10 17l5-5-5-5"/>
+                        <path d="M15 12H3"/>
+                        <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
 </header>
+
 <main class="container pantry-page">
     <section class="pantry-hero">
         <div><p class="eyebrow">DAPUR / PERSEDIAAN</p><h1>Kelola bahan baku,<br><span>lebih mudah.</span></h1><p class="pantry-description">Data bahan di bawah diambil langsung dari database MBG. Tambahkan, ubah, hapus, atau cari bahan yang sudah tercatat.</p></div>
@@ -432,6 +468,7 @@ $aman = $totalBahan - $stokRendah;
         <div class="table-footer"><p>Menampilkan data bahan dari database</p><p><?= $totalBahan ?> jenis bahan tercatat</p></div>
     </section>
 
+    <!-- FORM TAMBAH BAHAN --> 
     <section class="add-ingredient-panel" id="formBahan" style="display:block;">
         <div class="pantry-toolbar"><div><p class="eyebrow">FORM DATA</p><h2><?= $Bahanedit ? 'Edit Bahan Baku' : 'Tambah Bahan Baku' ?></h2></div></div>
         <form method="post" action="bahan.php<?= $Bahanedit ? '?edit=' . urlencode((string)$Bahanedit['_id']) : '' ?>">

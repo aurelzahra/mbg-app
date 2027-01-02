@@ -1,5 +1,5 @@
-
 <?php
+session_start();
 require_once __DIR__ . "/koneksi.php";
 
 $usersCollection = $conn->selectCollection('users');
@@ -15,7 +15,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     ]);
 
     if ($user && password_verify($password, $user->password)) {
-        session_start();
 
         $_SESSION["user_id"] = (string) $user->_id;
         $_SESSION["nama"] = $user->nama;
@@ -36,6 +35,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | Makan.Beres.Gas</title>
+    <link rel="icon" type="image/png" href="assets/mbg-favicon.png">
     <link rel="stylesheet" href="assets/style.css">
 </head>
 <body class="auth-page">

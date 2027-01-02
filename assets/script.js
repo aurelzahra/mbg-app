@@ -25,3 +25,107 @@ function togglePassword(id, button) {
             </svg>`;
     }
 }
+
+// Fungsi tab halaman Sampah
+function tampilkanSampah(jenis) {
+
+    const menu = document.getElementById('sampah-menu');
+    const bahan = document.getElementById('sampah-bahan');
+
+    const tabs = document.querySelectorAll('.sampah-tab');
+
+    menu.style.display = jenis === 'menu' ? 'block' : 'none';
+    bahan.style.display = jenis === 'bahan' ? 'block' : 'none';
+
+    tabs.forEach(tab => {
+        tab.classList.remove('active');
+    });
+
+    if (jenis === 'menu') {
+        tabs[0].classList.add('active');
+    } else {
+        tabs[1].classList.add('active');
+    }
+}
+
+// Validasi foto menu sebelum dikirim
+document.addEventListener("DOMContentLoaded", function () {
+    const formMenu = document.querySelector(
+        '.add-ingredient-panel form'
+    );
+
+    const inputFoto = document.getElementById("foto");
+
+    if (!formMenu || !inputFoto) return;
+
+    formMenu.addEventListener("submit", function (event) {
+        const foto = inputFoto.files[0];
+
+        if (!foto) {
+            alert("Silakan pilih foto menu terlebih dahulu.");
+            event.preventDefault();
+            return;
+        }
+
+        const ukuranMaksimal = 2 * 1024 * 1024;
+
+        if (foto.size > ukuranMaksimal) {
+            alert("Ukuran foto maksimal 2 MB.");
+            inputFoto.value = "";
+            event.preventDefault();
+            return;
+        }
+
+        const formatDiizinkan = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!formatDiizinkan.includes(foto.type)) {
+            alert("Format foto harus JPG, PNG, atau WEBP.");
+            inputFoto.value = "";
+            event.preventDefault();
+        }
+    });
+});
+
+// Validasi foto baru pada halaman Edit Menu
+document.addEventListener("DOMContentLoaded", function () {
+    const formEdit = document.querySelector(
+        '.edit-menu-container form'
+    );
+
+    const inputFoto = document.getElementById("foto");
+
+    if (!formEdit || !inputFoto) return;
+
+    formEdit.addEventListener("submit", function (event) {
+        const foto = inputFoto.files[0];
+
+        // Foto boleh tidak diganti
+        if (!foto) return;
+
+        const ukuranMaksimal = 2 * 1024 * 1024;
+
+        if (foto.size > ukuranMaksimal) {
+            alert("Ukuran foto maksimal 2 MB.");
+            inputFoto.value = "";
+            event.preventDefault();
+            return;
+        }
+
+        const formatDiizinkan = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!formatDiizinkan.includes(foto.type)) {
+            alert("Format foto harus JPG, PNG, atau WEBP.");
+            inputFoto.value = "";
+            event.preventDefault();
+        }
+    });
+});
+

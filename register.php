@@ -43,7 +43,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST["password"] ?? "";
     $konfirmasi = $_POST["konfirmasi_password"] ?? "";
 
-    if (!isset($daftarAkun[$email])) {
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $pesan = "Format email tidak valid.";
+    }elseif (!isset($daftarAkun[$email])) {
         $pesan = "Email tidak terdaftar dalam daftar akun yang diizinkan.";
     } elseif (strlen($password) < 8) {
         $pesan = "Password minimal 8 karakter.";
@@ -73,7 +75,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register | Makan.Beres.Gas</title>
+    <title>Register | MBG</title>
+    <link rel="icon" type="image/png" href="assets/mbg-favicon.png">
     <link rel="stylesheet" href="assets/style.css">
 </head>
 <body class="auth-page">
@@ -136,6 +139,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         onclick="togglePassword('konfirmasi_password', this)">👁</button>
                 </div>
 
+                <button type="submit">Daftar</button>
                 
             </form>
 

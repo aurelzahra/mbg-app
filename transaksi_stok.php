@@ -49,7 +49,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $dicatatOleh === "" ||
         !in_array($jenis, ["masuk", "keluar"], true) ||
         !is_numeric($jumlah) ||
-        (float)$jumlah <= 0
+        (float)$jumlah <= 0 ||
+        mb_strlen($ket) > 50
     ) {
         $pesan = "Periksa kembali bahan, nama pencatat, jenis transaksi, dan jumlahnya.";
         $jenisPesan = "error";
@@ -121,18 +122,20 @@ $riwayat = $riwayatCollection->find(
     ['sort' => ['tanggal_transaksi' => -1], 'limit' => 20]
 )->toArray();
 ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Transaksi Stok | Makan.Beres.Gas</title>
+    <title>Transaksi Stok | MBG</title>
+    <link rel="icon" type="image/png" href="assets/mbg-favicon.png">
     <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <header class="topbar">
     <a href="index.php" class="brand">
-        <div class="brand-icon">✦</div>
+        <img src="assets/mbg-logo-utama.png" alt="Logo MBG" class="brand-logo">
         <div class="brand-name">
             <h2>Makan<span>.Beres.</span>Gas</h2>
             <small>DAPUR LEBIH TERATUR</small>
@@ -145,16 +148,43 @@ $riwayat = $riwayatCollection->find(
         <a href="bahan.php" class="">Bahan Baku</a>
         <a href="transaksi_stok.php" class="active">Transaksi Stok</a>
     </nav>
+
     <div class="nav-profile">
         <div class="profile-avatar">
             <?= strtoupper(substr($_SESSION["nama"] ?? "U", 0, 1)) ?>
         </div>
-        <a href="logout.php" class="logout-button"
-            onclick="return confirm('Apakah Anda yakin ingin logout?');">
-            Logout
-        </a>
+
+        <div class="profile-actions">
+            <a href="sampah.php" class="profile-action trash-button" title="Tempat Sampah">
+                <svg viewBox="0 0 24 24" width="19" height="19"
+                    fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18"/>
+                    <path d="M8 6V4h8v2"/>
+                    <path d="M19 6l-1 14H6L5 6"/>
+                    <path d="M10 11v5M14 11v5"/>
+                </svg>
+            </a>
+
+            <form action="logout.php" method="post" style="margin:0;">
+                <button type="submit" 
+                    class="profile-action logout-button"
+                    title="Logout"
+                    onclick="return confirm('Apakah anda yakin ingin keluar?');">
+
+                    <svg viewBox="0 0 24 24" width="19" height="19"
+                        fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10 17l5-5-5-5"/>
+                        <path d="M15 12H3"/>
+                        <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
+                    </svg>
+                </button>
+            </form>
+        </div>
     </div>
 </header>
+
 <main class="container pantry-page">
     <section class="pantry-hero">
         <div>
